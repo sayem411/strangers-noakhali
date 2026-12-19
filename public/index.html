@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>StrangersNoakhali</title>
+<meta name="description" content="Anonymous one-to-one chat for people from Noakhali. Random chat, gender match and an open lobby.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f1f3f9; --surface:#ffffff; --fg:#161b33; --muted:#5d647f; --line:#dde1ef;
+  --accent:#3a3df0; --on-accent:#ffffff; --pop:#ffcf33; --on-pop:#2a2200; --bad:#c62d4b; --shade:rgba(15,18,38,.55);
+  --font-display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;
+  --font-body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  color-scheme:dark;
+  --bg:#0f1226; --surface:#181c38; --fg:#eceffd; --muted:#98a0c6; --line:#2a2f55;
+  --accent:#8b8dff; --on-accent:#10122b; --pop:#ffd24d; --on-pop:#2a2200; --bad:#ff7d96; --shade:rgba(0,0,0,.65)}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:16px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  padding-top:env(safe-area-inset-top,0px)}
+#app{height:100%;max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding-block:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-family:var(--font-display);font-weight:800;font-size:1.5rem;letter-spacing:-.02em;margin:0}
+.logo span{background:var(--pop);color:var(--on-pop);padding:0 .3em;border-radius:6px}
+.chip{font-size:.8rem;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:3px 10px;background:var(--surface);white-space:nowrap}
+main{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px;margin:auto 0}
+h2{font-family:var(--font-display);font-size:1.6rem;line-height:1.15;margin:0;text-wrap:balance}
+p{margin:0}
+.muted{color:var(--muted);font-size:.92rem}
+label{font-size:.85rem;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tags span{font-size:.78rem;font-weight:700;border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--accent)}
+input[type=text],select,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px 12px}
+input[type=text]{flex:1;min-width:0}
+select,textarea{width:100%;margin-top:6px}
+textarea{resize:vertical;min-height:64px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 16px;cursor:pointer;background:var(--accent);color:var(--on-accent)}
+button.ghost{background:transparent;color:var(--fg);border:1px solid var(--line)}
+button.pop{background:var(--pop);color:var(--on-pop)}
+button.small{padding:7px 12px;font-size:.9rem}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+.safe{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);display:flex;flex-direction:column;gap:4px}
+.safe b{font-family:var(--font-display)}
+.dots{display:inline-flex;gap:5px;margin-left:10px;vertical-align:middle}
+.dots i{width:9px;height:9px;border-radius:50%;background:var(--accent);animation:b 1s infinite ease-in-out}
+.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,80%,100%{transform:translateY(0);opacity:.5}40%{transform:translateY(-6px);opacity:1}}
+@media (prefers-reduced-motion:reduce){.dots i{animation:none}}
+#chat{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 14px}
+.bar b{font-family:var(--font-display);font-size:1.05rem;overflow-wrap:anywhere}
+.bar small{display:block;color:var(--muted);min-height:1.2em}
+.bar .row{flex-wrap:nowrap;flex:none}
+#msgs{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px 2px}
+.m{max-width:82%;padding:8px 12px;border-radius:14px;overflow-wrap:anywhere;white-space:pre-wrap}
+.m.me{align-self:flex-end;background:var(--accent);color:var(--on-accent);border-bottom-right-radius:4px}
+.m.them{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px}
+.m .who{display:block;font-size:.75rem;font-weight:700;color:var(--muted);margin-bottom:2px}
+.m.me .who{color:inherit;opacity:.8}
+.m .flag{display:block;margin-top:4px;padding:0;background:none;color:var(--bad);font-size:.75rem;font-weight:700;border-radius:0}
+.sys{align-self:center;text-align:center;color:var(--muted);font-size:.85rem;padding:2px 8px}
+.strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.strip button{flex:none;font-weight:500;font-size:.85rem;padding:6px 11px;border-radius:99px;background:var(--surface);color:var(--fg);border:1px solid var(--line)}
+.strip.emo button{font-size:1.15rem;padding:4px 9px}
+form{display:flex;gap:8px;padding-bottom:env(safe-area-inset-bottom,0px)}
+.warn{color:var(--bad);font-size:.9rem}
+#rep{position:fixed;inset:0;background:var(--shade);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+#rep .card{width:100%;max-width:420px;margin:0;max-height:100%;overflow-y:auto}
+.opt{display:flex;gap:8px;align-items:center;font-weight:500;font-size:.95rem}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1 class="logo">Strangers<span>Noakhali</span></h1>
+    <div class="chip" id="online" hidden></div>
+  </header>
+  <main>
+    <section class="card" id="home">
+      <h2>Chat with a stranger from Noakhali.</h2>
+      <div class="tags"><span>Anonymous</span><span>Random match</span><span>Free to chat</span></div>
+      <p class="muted">This is only for people from Noakhali. Nobody sees your real name. Pick a nickname, choose how you want to chat, and say hello.</p>
+      <div>
+        <label for="upz">Your upazila</label>
+        <select id="upz">
+          <option value="">Choose one</option>
+          <option>Noakhali Sadar</option><option>Begumganj</option><option>Chatkhil</option>
+          <option>Companiganj</option><option>Hatiya</option><option>Kabirhat</option>
+          <option>Senbagh</option><option>Sonaimuri</option><option>Subarnachar</option>
+        </select>
+      </div>
+      <div>
+        <label for="nick">Your nickname</label>
+        <div class="row" style="margin-top:6px">
+          <input type="text" id="nick" maxlength="24" autocomplete="off">
+          <button class="ghost" id="reroll" type="button">Shuffle</button>
+        </div>
+      </div>
+      <div>
+        <label for="gender">I am (only used for Gender match)</label>
+        <select id="gender">
+          <option value="">Prefer not to say</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+        </select>
+      </div>
+      <div id="wantbox" hidden>
+        <label for="want">Match me with</label>
+        <select id="want"><option value="male">Male</option><option value="female">Female</option></select>
+      </div>
+      <label style="display:flex;gap:8px;align-items:flex-start;font-weight:500">
+        <input type="checkbox" id="ok" style="margin-top:4px">
+        <span>I am 18 or older, I am from Noakhali, and I will be respectful to others.</span>
+      </label>
+      <div class="modes">
+        <button class="pop" id="mRandom" type="button">Random chat</button>
+        <button id="mGender" type="button">Gender match</button>
+        <button class="ghost" id="mLobby" type="button">Open lobby</button>
+      </div>
+      <p class="warn" id="noroom" hidden></p>
+      <div class="safe">
+        <b>Keep it kind. Keep it safe.</b>
+        <p class="muted">Be respectful. Do not share passwords, bKash or bank details, your home address or private photos. Reported chats are saved with the last few messages so moderators can review them.</p>
+      </div>
+    </section>
+
+    <section class="card" id="search" hidden>
+      <h2>Finding someone<span class="dots"><i></i><i></i><i></i></span></h2>
+      <p class="muted" id="searchmsg">Hang tight. You will be connected as soon as someone else joins.</p>
+      <div class="row">
+        <button id="again" type="button">Check again</button>
+        <button class="pop" id="botbtn" type="button" hidden>Practice with a bot</button>
+        <button class="ghost" id="cancel" type="button">Cancel</button>
+      </div>
+    </section>
+
+    <section id="chat" hidden>
+      <div class="bar">
+        <div><b id="pname">Stranger</b><small id="ptype"></small></div>
+        <div class="row">
+          <button class="ghost small" id="report" type="button">Report</button>
+          <button class="small" id="skip" type="button">Next person →</button>
+        </div>
+      </div>
+      <div id="msgs" aria-live="polite"></div>
+      <div class="strip" id="chips"></div>
+      <div class="strip emo" id="emo" aria-label="Emoji"></div>
+      <form id="form" autocomplete="off">
+        <input type="text" id="txt" maxlength="500" placeholder="Type a message..." aria-label="Message">
+        <button type="submit" id="send">Send</button>
+      </form>
+    </section>
+  </main>
+</div>
+
+<div id="rep" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="reptitle">
+    <h2 id="reptitle" style="font-size:1.3rem">Report this person</h2>
+    <p class="muted" id="repabout">The last few messages will be attached for moderator review.</p>
+    <div id="repopts" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div><label for="repnote">Anything else? (optional)</label><textarea id="repnote" maxlength="300"></textarea></div>
+    <p class="warn" id="reperr" hidden></p>
+    <div class="row"><button id="repsend" type="button">Send report</button><button class="ghost" id="repcancel" type="button">Cancel</button></div>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const NAMES=["Sleepy Cat","Crazy Potato","Tea Lover","Fearless Hilsa","Biryani Baron","Sweet Roshogolla","Midnight Crow","Lazy King","Spicy Muri","Chill Master","Rickshaw Racer","Monsoon Ghost"];
+const ICE=["Should biryani have potatoes? Defend your answer.","Are you a night owl or an early bird?","What did you eat today?","Tell me a weird dream you had","Tea or coffee? Choose wisely.","What is the silliest thing you did this year?","Tell a joke. If I do not laugh, I skip."];
+const BOT=["Ha ha, that is so true!","Hmm, and then what happened?","I am just a bot, but I love biryani.","That made my circuits warm up.","You seem like a fun person.","Tell me more, I am listening.","I am having tea right now (in my imagination).","Do not tell anyone, this stays between us."];
+const EMO=["😀","😂","😍","🥲","😎","🤔","👍","🙏","🔥","❤️"];
+const CATS=["Harassment or bullying","Sexual or inappropriate content","Hate speech","Scam or asking for money or info","Spam","Other"];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+const socket=io();
+let st="home",mode="random",nick="",upz="",gender="",want="any",inChat=false,botTimer=null,repLobbyId=null,connectedOnce=false;
+
+$("nick").value=pick(NAMES);
+$("reroll").onclick=()=>{$("nick").value=pick(NAMES)};
+for(const t of ICE){const b=document.createElement("button");b.type="button";b.textContent=t;b.onclick=()=>{$("txt").value=t;$("txt").focus()};$("chips").appendChild(b)}
+for(const e of EMO){const b=document.createElement("button");b.type="button";b.textContent=e;b.setAttribute("aria-label","Emoji "+e);b.onclick=()=>{const i=$("txt");i.value=(i.value+e).slice(0,500);i.focus()};$("emo").appendChild(b)}
+for(const c of CATS){const l=document.createElement("label");l.className="opt";l.innerHTML='<input type="radio" name="cat"><span></span>';l.querySelector("input").value=c;l.querySelector("span").textContent=c;$("repopts").appendChild(l)}
+
+function show(w){["home","search","chat"].forEach(k=>$(k).hidden=(k!==w))}
+function scrollDown(){const m=$("msgs");m.scrollTop=m.scrollHeight}
+function sys(t){const d=document.createElement("div");d.className="sys";d.textContent=t;$("msgs").appendChild(d);scrollDown()}
+function bubble(t,mine,who,lobbyId){
+  const d=document.createElement("div");d.className="m "+(mine?"me":"them");
+  if(mode==="lobby"){const s=document.createElement("span");s.className="who";s.textContent=who||"Someone";d.appendChild(s)}
+  d.appendChild(document.createTextNode(t));
+  if(mode==="lobby"&&!mine&&lobbyId){const f=document.createElement("button");f.type="button";f.className="flag";f.textContent="Report this message";f.onclick=()=>openReport(lobbyId,who);d.appendChild(f)}
+  $("msgs").appendChild(d);scrollDown();
+}
+function setSend(){$("send").disabled=!(mode==="bot"||(inChat&&socket.connected))}
+
+// ----- start -----
+$("mGender").onclick=()=>{
+  if($("wantbox").hidden){$("wantbox").hidden=false;warn("Choose who you want to match with, then press Gender match again.")}
+  else begin("gender")
+};
+$("mRandom").onclick=()=>begin("random");
+$("mLobby").onclick=()=>begin("lobby");
+function warn(t){$("noroom").hidden=false;$("noroom").textContent=t}
+function begin(m){
+  if(!$("upz").value||!$("ok").checked)return warn("Choose your upazila and tick the box first.");
+  if(m==="gender"&&!$("gender").value)return warn("Choose what you are in \"I am\" so we can match you.");
+  if(!socket.connected)return warn("Connecting to the server. Try again in a moment.");
+  $("noroom").hidden=true;
+  mode=m;upz=$("upz").value;gender=$("gender").value;
+  want=m==="gender"?$("want").value:"any";
+  nick=($("nick").value.trim()||pick(NAMES)).slice(0,24);
+  $("msgs").textContent="";
+  socket.emit("join",{mode:m,nick:nick,upz:upz,g:gender,want:want});
+  if(m==="lobby"){
+    inChat=true;st="chat";
+    $("pname").textContent="Open lobby";$("ptype").textContent="Everyone can read your messages.";
+    $("report").hidden=true;$("skip").textContent="Leave";
+    show("chat");setSend();sys("You joined the open lobby. Be kind.");
+  }else{searchUI()}
+}
+function searchUI(){
+  st="search";inChat=false;show("search");
+  $("searchmsg").textContent=mode==="gender"?"Looking for a "+want+" to chat with. This can take longer.":"Hang tight. You will be connected as soon as someone else joins.";
+  $("botbtn").hidden=true;
+  setTimeout(()=>{if(st==="search")$("botbtn").hidden=false},9000);
+}
+
+// ----- server events -----
+socket.on("online",d=>{$("online").hidden=false;$("online").textContent=d.online+" online";
+  if(mode==="lobby"&&inChat)$("ptype").textContent=d.lobby+" here now. Everyone can read your messages."});
+socket.on("problem",t=>{if(st==="home")warn(t);else sys(t)});
+socket.on("searching",d=>{ if(st==="search")$("searchmsg").textContent=d.waiting>0?d.waiting+" other "+(d.waiting===1?"person is":"people are")+" waiting. Matching you now.":"Nobody else is waiting right now. Stay here or try the bot."});
+socket.on("matched",p=>{
+  inChat=true;st="chat";$("msgs").textContent="";
+  $("pname").textContent=p.nick||"Stranger";$("ptype").textContent=(p.upz||"Noakhali")+" · live";
+  $("report").hidden=false;$("skip").textContent="Next person →";
+  show("chat");setSend();sys("You are connected. Who says hello first?");
+});
+socket.on("partner_left",()=>{inChat=false;setSend();sys("Your stranger has left. Press Next person to find someone new.");$("ptype").textContent="Offline"});
+socket.on("msg",d=>bubble(d.t,d.me,d.me?nick:$("pname").textContent));
+socket.on("typing",on=>{if(inChat&&mode!=="lobby")$("ptype").textContent=on?"typing...":"live"});
+socket.on("lobby_history",list=>{list.forEach(m=>bubble(m.t,m.me,m.n,m.id))});
+socket.on("lobby_msg",m=>bubble(m.t,m.me,m.n,m.id));
+socket.on("disconnect",()=>{setSend();if(mode!=="bot"&&st!=="home"){sys("Connection lost. Reconnecting...")}});
+socket.on("connect",()=>{
+  if(connectedOnce&&mode!=="bot"&&st!=="home"){clearTimeout(botTimer);inChat=false;st="home";show("home");warn("You were disconnected. Start again when you are ready.")}
+  connectedOnce=true;setSend();
+});
+
+// ----- buttons -----
+$("skip").onclick=()=>{
+  if(mode==="bot"){clearTimeout(botTimer);mode="random";st="home";show("home");return}
+  if(mode==="lobby"){socket.emit("leave");inChat=false;st="home";show("home");return}
+  $("msgs").textContent="";inChat=false;setSend();searchUI();socket.emit("next");
+};
+$("cancel").onclick=()=>{socket.emit("leave");st="home";inChat=false;show("home")};
+$("again").onclick=()=>socket.emit("again");
+$("botbtn").onclick=()=>{
+  socket.emit("leave");
+  mode="bot";st="chat";inChat=false;$("msgs").textContent="";
+  $("pname").textContent="Bot Babu";$("ptype").textContent="Practice bot, not a real person";
+  $("report").hidden=true;$("skip").textContent="Leave";
+  show("chat");setSend();sys("This is a bot. Come back and search again when real people are online.");
+  botTimer=setTimeout(()=>bubble("Hello! I am Bot Babu. What is your name?",false,"Bot Babu"),700);
+};
+
+// ----- sending -----
+$("form").onsubmit=e=>{
+  e.preventDefault();
+  const t=$("txt").value.trim().slice(0,500);if(!t)return;
+  $("txt").value="";
+  if(mode==="bot"){bubble(t,true,nick);clearTimeout(botTimer);botTimer=setTimeout(()=>bubble(pick(BOT),false,"Bot Babu"),600+Math.random()*900);return}
+  if(!inChat)return;
+  socket.emit("msg",{t:t});socket.emit("typing",false);
+};
+let typT=null;
+$("txt").addEventListener("input",()=>{
+  if(!inChat||mode==="lobby"||mode==="bot")return;
+  socket.emit("typing",true);clearTimeout(typT);typT=setTimeout(()=>socket.emit("typing",false),2000);
+});
+
+// ----- reporting -----
+function openReport(lobbyId,who){
+  repLobbyId=lobbyId||null;
+  $("repabout").textContent=lobbyId?"You are reporting one message from "+(who||"someone")+". The last few messages will be attached for moderator review.":"The last few messages will be attached for moderator review.";
+  $("reperr").hidden=true;$("repnote").value="";
+  document.querySelectorAll("#repopts input").forEach(i=>i.checked=false);
+  $("repsend").disabled=false;$("rep").hidden=false;
+}
+$("report").onclick=()=>openReport(null);
+$("repcancel").onclick=()=>{$("rep").hidden=true};
+$("repsend").onclick=()=>{
+  const c=document.querySelector("#repopts input:checked");
+  if(!c){$("reperr").hidden=false;$("reperr").textContent="Choose a reason first.";return}
+  $("repsend").disabled=true;
+  socket.emit("report",{category:c.value,note:$("repnote").value,lobbyId:repLobbyId},res=>{
+    if(res&&res.ok){
+      $("rep").hidden=true;sys("Report sent. Thank you for keeping this place safe.");
+      if(mode==="random"||mode==="gender"){$("msgs").textContent="";inChat=false;setSend();searchUI();socket.emit("next")}
+    }else{$("repsend").disabled=false;$("reperr").hidden=false;$("reperr").textContent=(res&&res.error)||"Could not send the report. Try again."}
+  });
+};
+</script>
+</body>
+</html>
