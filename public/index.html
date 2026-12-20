@@ -116,6 +116,35 @@ form{display:flex;gap:8px;padding-bottom:env(safe-area-inset-bottom,0px)}
 #replybar b{display:block;font-size:.8rem}
 #replybar span{display:block;color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+
+/* narrow phones */
+.bar{flex-wrap:wrap}
+.bar>div:first-child{flex:1 1 140px;min-width:0}
+.bar .row{flex-wrap:wrap}
+.hr{min-width:0;flex:none}
+header{flex-wrap:wrap}
+@media (max-width:480px){#thmBtn .lbl{display:none}}
+@media (max-width:400px){.logo{font-size:1.2rem;gap:7px}.logo .mark{width:28px;height:26px}#logoCustom{height:30px;max-width:170px}}
+/* mini games */
+#gpanel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow-y:auto}
+#gpanel h3{font-family:var(--font-display);font-size:1.05rem;margin:0}
+#gpanel .gq{font-weight:700}
+#gpanel .note{color:var(--muted);font-size:.9rem}
+.gopts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gopts.col{grid-template-columns:1fr}
+.gopts.up{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+.gopts button,.gmenu button{background:var(--bg);color:var(--fg);border:1px solid var(--line);text-align:left;font-weight:600}
+.gopts button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.gopts button.lie{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}
+.gopts button.good{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.gopts button.bad{opacity:.55;text-decoration:line-through}
+.gopts button .tag{display:block;font-size:.75rem;font-weight:700;color:var(--muted)}
+.gmenu button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%}
+.gmenu small{font-weight:400;color:var(--muted)}
+.grow{display:flex;gap:8px;flex-wrap:wrap}
+.gwrite{display:flex;gap:8px;align-items:center}
+.gwrite input[type=text]{flex:1;min-width:0}
+.gwrite label{font-size:.8rem;white-space:nowrap;display:flex;gap:4px;align-items:center}
 /* themes and wallpaper */
 :root{--wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32'%3E%3Cpath d='M0 16 q8 -10 16 0 t16 0 t16 0 t16 0' fill='none' stroke='black' stroke-opacity='.09' stroke-width='2'/%3E%3C/svg%3E")}
 @media (prefers-color-scheme:dark){:root{--wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32'%3E%3Cpath d='M0 16 q8 -10 16 0 t16 0 t16 0 t16 0' fill='none' stroke='white' stroke-opacity='.09' stroke-width='2'/%3E%3C/svg%3E")}}
@@ -149,7 +178,7 @@ html[data-wall=off] #msgs{background-image:none}
       <span class="word">Strangers<span class="hl">Noakhali</span></span>
       <img id="logoCustom" alt="StrangersNoakhali" hidden>
     </h1>
-    <div class="hr"><div class="chip" id="online" hidden></div><button class="ghost small" id="thmBtn" type="button" aria-label="Change chat theme">&#127912; Theme</button></div>
+    <div class="hr"><div class="chip" id="online" hidden></div><button class="ghost small" id="thmBtn" type="button" aria-label="Change chat theme">&#127912;<span class="lbl"> Theme</span></button></div>
   </header>
   <main>
     <section class="card" id="home">
@@ -215,10 +244,12 @@ html[data-wall=off] #msgs{background-image:none}
       <div class="bar">
         <div><b id="pname">Stranger</b><small id="ptype"></small></div>
         <div class="row">
+          <button class="ghost small" id="gbtn" type="button" hidden>&#127918; Games</button>
           <button class="ghost small" id="report" type="button">Report</button>
           <button class="small" id="skip" type="button">Next person →</button>
         </div>
       </div>
+      <div id="gpanel" aria-live="polite" hidden></div>
       <div id="msgs" aria-live="polite"></div>
       <div class="strip" id="chips"></div>
       <div class="strip emo" id="emo" aria-label="Emoji"></div>
@@ -286,7 +317,7 @@ const RX=["👍","❤️","😂","😮","😢","🙏"];
 const TIP="Tip: hold a message to react or reply. Swipe it to the right to reply.";
 const msgEls=new Map();
 let replyTo=null,botN=0,noClickUntil=0;
-function clearMsgs(){$("msgs").textContent="";msgEls.clear();clearReply()}
+function clearMsgs(){$("msgs").textContent="";msgEls.clear();clearReply();if(window.resetGame)resetGame()}
 function clearReply(){replyTo=null;$("replybar").hidden=true}
 function setReply(el){
   if(el._id==null)return;
@@ -335,7 +366,7 @@ function bubble(o){
   if(o.counts)renderRx(d,o.counts,o.my);
   scrollDown();
 }
-function setSend(){$("send").disabled=!(mode==="bot"||(inChat&&socket.connected))}
+function setSend(){$("send").disabled=!(mode==="bot"||(inChat&&socket.connected));if(window.gamesUI)gamesUI()}
 
 // ----- start -----
 $("mGender").onclick=()=>{
@@ -555,7 +586,7 @@ $("repsend").onclick=()=>{
 })();
 </script>
 <script>
-
+// Personal chat theme + wallpaper. Saved only in this browser.
 (function(){
   var root=document.documentElement, box=document.getElementById("thm"), wall=document.getElementById("wallOn"),
       btns=[].slice.call(document.querySelectorAll(".th"));
@@ -568,7 +599,7 @@ $("repsend").onclick=()=>{
     try{localStorage.setItem("sn_theme",t)}catch(e){}
     mark(t);
   }
-
+  // "indigo" keeps the original colours in both light and dark phone modes
   var ind=document.createElement("style");
   ind.textContent='html[data-theme=indigo]{color-scheme:light;--bg:#f1f3f9;--surface:#ffffff;--fg:#161b33;--muted:#5d647f;--line:#dde1ef;--accent:#3a3df0;--on-accent:#ffffff;--pop:#ffcf33;--on-pop:#2a2200;--bad:#c62d4b;--shade:rgba(15,18,38,.55)}';
   document.head.appendChild(ind);
@@ -583,6 +614,199 @@ $("repsend").onclick=()=>{
     if(wall.checked)root.removeAttribute("data-wall");else root.setAttribute("data-wall","off");
     try{localStorage.setItem("sn_wall",wall.checked?"on":"off")}catch(e){}
   });
+})();
+</script>
+<script>
+// Mini games: Would You Rather, Two Truths and a Lie, Guess My Upazila. Only in random and gender chats.
+(function(){
+  var TYPES={
+    wyr:{name:"Would You Rather",desc:"Pick one of two choices, then see what they picked."},
+    ttl:{name:"Two Truths and a Lie",desc:"Write 2 true things and 1 lie. Can they spot the lie?"},
+    upz:{name:"Guess My Upazila",desc:"Chat to find clues. You each get 3 guesses."}
+  };
+  var UPZ=["Noakhali Sadar","Begumganj","Chatkhil","Companiganj","Hatiya","Kabirhat","Senbagh","Sonaimuri","Subarnachar"];
+  var HIDDEN="Upazila hidden for the game";
+  var panel=$("gpanel"), gbtn=$("gbtn"), view=null, menuOpen=false, stash=null;
+
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+  function mk(text,fn,cls){var b=el("button",cls||"",text);b.type="button";b.onclick=fn;return b}
+  function row(){return el("div","grow")}
+  function send(ev,d){socket.emit(ev,d)}
+  function stop(label){return mk(label||"Stop game",function(){send("game_quit")},"ghost small")}
+
+  function hideUpz(){
+    if(stash!==null)return;
+    stash=$("ptype").textContent;$("ptype").textContent=HIDDEN;
+  }
+  function restoreUpz(){
+    if(stash===null)return;
+    if($("ptype").textContent===HIDDEN)$("ptype").textContent=stash;
+    stash=null;
+  }
+
+  function menu(){
+    panel.appendChild(el("h3",null,"Play a mini game"));
+    var box=el("div","gmenu");box.style.cssText="display:flex;flex-direction:column;gap:8px";
+    Object.keys(TYPES).forEach(function(k){
+      var b=mk("",function(){menuOpen=false;send("game_start",{type:k});render()});
+      b.appendChild(el("span",null,TYPES[k].name));b.appendChild(el("small",null,TYPES[k].desc));
+      box.appendChild(b);
+    });
+    panel.appendChild(box);
+    panel.appendChild(el("p","note","They will be asked first. Nothing starts unless they say yes."));
+    panel.appendChild(mk("Close",function(){menuOpen=false;render()},"ghost small"));
+  }
+
+  function invite(v){
+    var t=TYPES[v.type];
+    panel.appendChild(el("h3",null,t.name));
+    if(v.sent){
+      panel.appendChild(el("p","note","Waiting for them to say yes..."));
+      panel.appendChild(stop("Cancel"));
+    }else{
+      panel.appendChild(el("p","gq",v.from+" wants to play "+t.name+"."));
+      panel.appendChild(el("p","note",t.desc));
+      var r=row();
+      r.appendChild(mk("Play",function(){send("game_reply",{accept:true})}));
+      r.appendChild(mk("No thanks",function(){send("game_reply",{accept:false})},"ghost"));
+      panel.appendChild(r);
+    }
+  }
+
+  function wyr(v){
+    panel.appendChild(el("h3",null,"Would You Rather"));
+    var o=el("div","gopts");
+    v.q.forEach(function(text,i){
+      var b=el("button",null,text);b.type="button";
+      b.setAttribute("aria-pressed",v.mine===i?"true":"false");
+      b.disabled=v.mine!==null;
+      if(v.both){
+        var who=[];if(v.mine===i)who.push("You");if(v.theirs===i)who.push("They");
+        if(who.length)b.appendChild(el("span","tag",who.join(" and ")+" picked this"));
+      }
+      b.onclick=function(){send("game_move",{pick:i})};
+      o.appendChild(b);
+    });
+    panel.appendChild(o);
+    if(v.both)panel.appendChild(el("p","note",v.mine===v.theirs?"You picked the same one!":"You picked different ones. Ask them why."));
+    else if(v.mine!==null)panel.appendChild(el("p","note","Waiting for them to pick..."));
+    else if(v.theirs===-1)panel.appendChild(el("p","note","They have picked. Your turn."));
+    var r=row();
+    if(v.both)r.appendChild(mk("Next question",function(){send("game_move",{next:true})}));
+    r.appendChild(stop());
+    panel.appendChild(r);
+  }
+
+  function ttl(v){
+    panel.appendChild(el("h3",null,"Two Truths and a Lie"));
+    var score=el("p","note","You fooled them "+v.fooledThem+" time"+(v.fooledThem===1?"":"s")+". They fooled you "+v.fooledMe+".");
+    if(v.step==="write"){
+      if(v.writer){
+        panel.appendChild(el("p","gq","Write 3 things about yourself. Two true, one lie."));
+        var inputs=[],radios=[];
+        for(var i=0;i<3;i++){
+          (function(i){
+            var w=el("div","gwrite");
+            var t=el("input");t.type="text";t.maxLength=100;t.placeholder="Statement "+(i+1);t.setAttribute("aria-label","Statement "+(i+1));
+            var l=el("label");var rd=el("input");rd.type="radio";rd.name="lie";rd.value=String(i);
+            l.appendChild(rd);l.appendChild(document.createTextNode("Lie"));
+            w.appendChild(t);w.appendChild(l);panel.appendChild(w);inputs.push(t);radios.push(rd);
+          })(i);
+        }
+        var msg=el("p","warn");msg.hidden=true;panel.appendChild(msg);
+        var r=row();
+        r.appendChild(mk("Send to them",function(){
+          var lie=radios.findIndex(function(x){return x.checked});
+          var st=inputs.map(function(x){return x.value.trim()});
+          if(st.some(function(x){return !x})||lie<0){msg.textContent="Fill in all three and tick which one is the lie.";msg.hidden=false;return}
+          send("game_move",{stmts:st,lie:lie});
+        }));
+        r.appendChild(stop());panel.appendChild(r);
+      }else{
+        panel.appendChild(el("p","gq","They are writing three statements..."));
+        panel.appendChild(el("p","note","Get ready to spot the lie."));
+        panel.appendChild(stop());
+      }
+    }else if(v.step==="guess"){
+      panel.appendChild(el("p","gq",v.writer?"They are guessing which one is the lie.":"Which one is the lie?"));
+      var o=el("div","gopts col");
+      v.stmts.forEach(function(t,i){
+        var b=el("button",null,t);b.type="button";b.disabled=v.writer;
+        b.onclick=function(){send("game_move",{guess:i})};o.appendChild(b);
+      });
+      panel.appendChild(o);panel.appendChild(stop());
+    }else{
+      var right=v.guess===v.lie;
+      panel.appendChild(el("p","gq",v.writer?(right?"They spotted your lie.":"You fooled them!"):(right?"You spotted the lie!":"You were fooled!")));
+      var o2=el("div","gopts col");
+      v.stmts.forEach(function(t,i){
+        var b=el("button",i===v.lie?"lie":"good",t);b.type="button";b.disabled=true;
+        b.appendChild(el("span","tag",(i===v.lie?"The lie":"True")+(i===v.guess?(v.writer?" (their guess)":" (your guess)"):"")));
+        o2.appendChild(b);
+      });
+      panel.appendChild(o2);panel.appendChild(score);
+      var r2=row();r2.appendChild(mk("Swap roles, play again",function(){send("game_move",{again:true})}));
+      r2.appendChild(stop());panel.appendChild(r2);
+    }
+    if(v.step!=="reveal")panel.appendChild(score);
+  }
+
+  function upz(v){
+    hideUpz();
+    panel.appendChild(el("h3",null,"Guess My Upazila"));
+    if(v.reveal){
+      panel.appendChild(el("p","gq","You are from "+v.reveal.mine+". They are from "+v.reveal.theirs+"."));
+      panel.appendChild(el("p","note",(v.won?"You guessed theirs. ":"You did not guess theirs. ")+(v.reveal.theirWon?"They guessed yours.":"They did not guess yours.")));
+      var r=row();r.appendChild(mk("Play again",function(){send("game_move",{again:true})}));r.appendChild(stop());
+      panel.appendChild(r);return;
+    }
+    if(!v.myDone){
+      panel.appendChild(el("p","gq","Where are they from? "+v.left+" guess"+(v.left===1?"":"es")+" left."));
+      panel.appendChild(el("p","note","Ask about food, places, accent. Do not just say it."));
+    }else{
+      panel.appendChild(el("p","gq",v.won?"Correct! You guessed their upazila.":"Out of guesses."));
+      if(!v.theirDone)panel.appendChild(el("p","note","Waiting for them to finish guessing..."));
+    }
+    var o=el("div","gopts up");
+    UPZ.forEach(function(name){
+      var t=null;v.mine.forEach(function(x){if(x.u===name)t=x});
+      var b=el("button",t?(t.ok?"good":"bad"):"",name);b.type="button";
+      b.disabled=v.myDone||!!t;
+      b.onclick=function(){send("game_move",{guess:name})};
+      o.appendChild(b);
+    });
+    panel.appendChild(o);panel.appendChild(stop());
+  }
+
+  function render(){
+    panel.textContent="";
+    if(!view&&!menuOpen){panel.hidden=true;return}
+    panel.hidden=false;
+    if(!view)return menu();
+    if(view.phase==="invite")return invite(view);
+    if(view.type==="wyr")return wyr(view);
+    if(view.type==="ttl")return ttl(view);
+    return upz(view);
+  }
+
+  window.resetGame=function(){view=null;menuOpen=false;restoreUpz();render()};
+  window.gamesUI=function(){
+    var paired=(mode==="random"||mode==="gender");
+    gbtn.hidden=!paired;gbtn.disabled=!inChat;
+    if(!paired||!inChat)window.resetGame();
+  };
+  gbtn.onclick=function(){if(view)return;menuOpen=!menuOpen;render()};
+
+  socket.on("game_state",function(v){
+    if(!v)return;
+    if(v.type==="upz")hideUpz();
+    view=v;menuOpen=false;render();
+  });
+  socket.on("game_end",function(d){
+    view=null;menuOpen=false;restoreUpz();render();
+    if(d.by==="them")sys(d.reason==="declined"?"They said no thanks to the game.":"They stopped the game.");
+  });
+  gamesUI();
 })();
 </script>
 </body>

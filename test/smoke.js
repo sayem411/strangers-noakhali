@@ -34,6 +34,51 @@ const ok = (c, m) => { console.log((c ? "PASS " : "FAIL ") + m); if (!c) failed+
   const ty = once(b, "typing"); a.emit("typing", true);
   ok((await ty) === true, "typing indicator reaches partner");
 
+  // 2b. mini games
+  const ga = [], gb = [], ea = [], eb = [];
+  a.on("game_state", (v) => ga.push(v)); b.on("game_state", (v) => gb.push(v));
+  a.on("game_end", (v) => ea.push(v)); b.on("game_end", (v) => eb.push(v));
+  const last = (arr) => arr[arr.length - 1];
+  const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const r = fn(); if (r) return r; await wait(20); } return null; };
+  a.emit("game_start", { type: "wyr" });
+  ok(!!(await until(() => last(gb) && last(gb).phase === "invite" && last(gb).sent === false)), "partner is invited to a game");
+  b.emit("game_reply", { accept: true });
+  ok(!!(await until(() => last(ga) && last(ga).phase === "play" && last(gb) && last(gb).phase === "play")), "accepted game starts for both players");
+  a.emit("game_move", { pick: 0 });
+  await until(() => last(gb).theirs === -1);
+  ok(last(ga).theirs === null && last(gb).theirs === -1 && last(ga).mine === 0, "would-you-rather hides a pick until both have answered");
+  b.emit("game_move", { pick: 1 });
+  await until(() => last(ga).both);
+  ok(last(ga).theirs === 1 && last(gb).theirs === 0, "would-you-rather reveals both picks");
+  a.emit("game_quit");
+  ok(!!(await until(() => eb.length === 1 && eb[0].by === "them")), "quitting a game tells the partner");
+
+  a.emit("game_start", { type: "upz" }); b.emit("game_reply", { accept: true });
+  await until(() => last(ga) && last(ga).type === "upz" && last(ga).phase === "play");
+  a.emit("game_move", { guess: "Begumganj" });
+  await until(() => last(ga).mine.length === 1);
+  ok(last(ga).mine[0].ok === false && last(ga).left === 2, "wrong upazila guess is marked wrong");
+  a.emit("game_move", { guess: "Chatkhil" });
+  await until(() => last(ga).won);
+  ok(last(ga).won === true && !last(ga).reveal, "right guess wins but the answer waits for the other player");
+  b.emit("game_move", { guess: "Hatiya" });
+  ok(!!(await until(() => last(ga).reveal && last(ga).reveal.theirs === "Chatkhil")), "both upazilas are revealed once both are done");
+  b.emit("game_quit"); await until(() => ea.length === 2 && eb.length === 2);
+
+  a.emit("game_start", { type: "ttl" }); b.emit("game_reply", { accept: true });
+  await until(() => last(ga) && last(ga).type === "ttl" && last(ga).step === "write");
+  ok(last(ga).writer === true && last(gb).writer === false, "the player who started writes first");
+  b.emit("game_move", { stmts: ["x", "y", "z"], lie: 0 });
+  await wait(150);
+  ok(last(gb).step === "write", "the other player cannot write the statements");
+  a.emit("game_move", { stmts: ["I own a goat", "I can swim", "I never ate rice"], lie: 2 });
+  await until(() => last(gb).step === "guess");
+  ok(last(gb).stmts.length === 3 && !("lie" in last(gb)) && !("lie" in last(ga)), "the lie is not sent to either player before the guess");
+  b.emit("game_move", { guess: 0 });
+  await until(() => last(ga).step === "reveal");
+  ok(typeof last(ga).lie === "number" && last(gb).stmts[last(gb).lie] === "I never ate rice", "the lie is revealed after the guess");
+  a.emit("game_quit"); await until(() => eb.length === 3);
+
   // 3. report built from server log
   const rep = await new Promise((r) => a.emit("report", { category: "Spam", note: "test", lobbyId: null }, r));
   ok(rep.ok === true, "report is accepted");

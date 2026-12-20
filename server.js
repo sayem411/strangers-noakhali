@@ -136,6 +136,79 @@ function leaveEverything(id) {
   u.mode = "idle";
 }
 
+// ---------- mini game helpers ----------
+const GAMES = ["wyr", "ttl", "upz"];
+const WYR = [
+  ["Eat biryani every day", "Eat fried hilsa every day"],
+  ["Travel everywhere by river launch", "Travel everywhere by rickshaw"],
+  ["Never eat rice again", "Never drink tea again"],
+  ["Live on Hatiya island", "Live in Dhaka city"],
+  ["Rain every single day", "Hot sun every single day"],
+  ["Be a famous cricketer", "Be a famous singer"],
+  ["Only send texts, never call", "Only call, never send texts"],
+  ["Unlimited mobile data", "Free food delivery for life"],
+  ["Know every language", "Play every instrument"],
+  ["Wake up at 5 AM every day", "Go to bed at 8 PM every day"],
+  ["Be able to fly", "Be able to turn invisible"],
+  ["A big family dinner every Friday", "A picnic with friends every Friday"],
+  ["Never have traffic again", "Never have homework or exams again"],
+  ["Drink coconut water forever", "Drink sugarcane juice forever"],
+  ["Study abroad", "Start your own business at home"],
+  ["Lose your phone for a week", "Lose your wallet for a week"]
+];
+const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const otherOf = (pair, sid) => (pair.a === sid ? pair.b : pair.a);
+const finished = (tries) => tries.some((x) => x.ok) || tries.length >= 3;
+const allowedGame = (u) => {
+  const now = Date.now();
+  u.ghits = (u.ghits || []).filter((t) => now - t < 4000);
+  if (u.ghits.length >= 12) return false;
+  u.ghits.push(now);
+  return true;
+};
+function nextQuestion(g) {
+  if (g.used.length >= WYR.length) g.used = [];
+  let i;
+  do { i = Math.floor(Math.random() * WYR.length); } while (g.used.includes(i));
+  g.used.push(i); g.qi = i; g.picks = new Map();
+}
+function startGame(pair, type, by) {
+  const g = { type, phase: "play", by };
+  if (type === "wyr") { g.used = []; nextQuestion(g); }
+  if (type === "ttl") { g.writer = by; g.step = "write"; g.stmts = null; g.lie = -1; g.guess = -1; g.fooled = new Map(); }
+  if (type === "upz") g.tries = new Map([[pair.a, []], [pair.b, []]]);
+  pair.game = g;
+}
+// What one player is allowed to see of the game.
+function gameView(pair, sid) {
+  const g = pair.game;
+  if (!g) return null;
+  const oid = otherOf(pair, sid), me = users.get(sid), them = users.get(oid);
+  if (g.phase === "invite") return { type: g.type, phase: "invite", sent: g.by === sid, from: (users.get(g.by) || {}).nick || "Stranger" };
+  if (g.type === "wyr") {
+    const both = g.picks.size === 2;
+    return { type: "wyr", phase: "play", q: WYR[g.qi], mine: g.picks.has(sid) ? g.picks.get(sid) : null,
+      theirs: both ? g.picks.get(oid) : g.picks.has(oid) ? -1 : null, both };
+  }
+  if (g.type === "ttl") {
+    const v = { type: "ttl", phase: "play", step: g.step, writer: g.writer === sid, fooledThem: g.fooled.get(sid) || 0, fooledMe: g.fooled.get(oid) || 0 };
+    if (g.step !== "write") v.stmts = g.stmts;
+    if (g.step === "reveal") { v.lie = g.lie; v.guess = g.guess; }
+    return v;
+  }
+  const my = g.tries.get(sid) || [], their = g.tries.get(oid) || [];
+  const v = { type: "upz", phase: "play", mine: my, won: my.some((x) => x.ok), left: Math.max(0, 3 - my.length), myDone: finished(my), theirDone: finished(their) };
+  if (v.myDone && v.theirDone) v.reveal = { mine: me ? me.upz : "", theirs: them ? them.upz : "", theirWon: their.some((x) => x.ok) };
+  return v;
+}
+function pushGame(pair) {
+  for (const sid of [pair.a, pair.b]) io.to(sid).emit("game_state", gameView(pair, sid));
+}
+function endGame(pair, reason, by) {
+  pair.game = null;
+  for (const sid of [pair.a, pair.b]) io.to(sid).emit("game_end", { reason, by: sid === by ? "you" : "them" });
+}
+
 // ---------- sockets ----------
 io.on("connection", (socket) => {
   users.set(socket.id, { nick: "Stranger", upz: "", g: "", want: "any", mode: "idle", partner: null, pairId: null, hits: [] });
@@ -223,6 +296,80 @@ io.on("connection", (socket) => {
     if (m.reactions.get(socket.id) === d.emoji) m.reactions.delete(socket.id);
     else m.reactions.set(socket.id, d.emoji);
     for (const sid of who) io.to(sid).emit("reaction", summarize(m, sid));
+  });
+
+  // ---------- mini games (random and gender chats only) ----------
+  // The server keeps all game state. Each player only gets their own view, so the hidden lie stays hidden until the reveal.
+  function gameCtx() {
+    const u = users.get(socket.id);
+    if (!u || !u.partner || !u.pairId) return null;
+    const pair = pairs.get(u.pairId);
+    return pair ? { u, pair } : null;
+  }
+  socket.on("game_start", (d) => {
+    const c = gameCtx();
+    if (!c || !d || !GAMES.includes(d.type) || !allowedGame(c.u)) return;
+    if (c.pair.game) return socket.emit("problem", "A game is already running.");
+    c.pair.game = { type: d.type, phase: "invite", by: socket.id };
+    pushGame(c.pair);
+  });
+  socket.on("game_reply", (d) => {
+    const c = gameCtx();
+    if (!c || !d || !allowedGame(c.u)) return;
+    const g = c.pair.game;
+    if (!g || g.phase !== "invite" || g.by === socket.id) return;
+    if (d.accept === true) { startGame(c.pair, g.type, g.by); pushGame(c.pair); }
+    else endGame(c.pair, "declined", socket.id);
+  });
+  socket.on("game_quit", () => {
+    const c = gameCtx();
+    if (c && c.pair.game && allowedGame(c.u)) endGame(c.pair, "quit", socket.id);
+  });
+  socket.on("game_move", (d) => {
+    const c = gameCtx();
+    if (!c || !d || typeof d !== "object" || !allowedGame(c.u)) return;
+    const { u, pair } = c, g = pair.game, sid = socket.id, oid = otherOf(pair, sid);
+    if (!g || g.phase !== "play") return;
+    let changed = false;
+    if (g.type === "wyr") {
+      if ((d.pick === 0 || d.pick === 1) && !g.picks.has(sid)) { g.picks.set(sid, d.pick); changed = true; }
+      else if (d.next === true && g.picks.size === 2) { nextQuestion(g); changed = true; }
+    } else if (g.type === "ttl") {
+      if (g.step === "write" && g.writer === sid && Array.isArray(d.stmts) && d.stmts.length === 3) {
+        const lie = d.lie;
+        const items = d.stmts.map((t, i) => ({ t: clean(t, 100), lie: i === lie }));
+        if (!Number.isInteger(lie) || lie < 0 || lie > 2 || items.some((x) => !x.t)) return socket.emit("problem", "Write all three statements and mark the lie.");
+        shuffle(items);
+        g.stmts = items.map((x) => x.t);
+        g.lie = items.findIndex((x) => x.lie);
+        g.guess = -1;
+        g.step = "guess";
+        // Keep the statements in the chat log so a moderator can see them if the chat is reported.
+        pair.log.push({ id: ++pair.next, sid, n: u.nick, t: "[Two Truths and a Lie] " + g.stmts.join(" | "), at: Date.now(), reply: null, reactions: new Map() });
+        if (pair.log.length > 40) pair.log.shift();
+        changed = true;
+      } else if (g.step === "guess" && g.writer !== sid && Number.isInteger(d.guess) && d.guess >= 0 && d.guess <= 2) {
+        g.guess = d.guess;
+        if (g.guess !== g.lie) g.fooled.set(g.writer, (g.fooled.get(g.writer) || 0) + 1);
+        g.step = "reveal";
+        changed = true;
+      } else if (g.step === "reveal" && d.again === true) {
+        g.writer = oid; g.step = "write"; g.stmts = null; g.lie = -1; g.guess = -1;
+        changed = true;
+      }
+    } else if (g.type === "upz") {
+      const mine = g.tries.get(sid), op = users.get(oid);
+      if (typeof d.guess === "string") {
+        if (UPAZILAS.includes(d.guess) && mine && op && !finished(mine) && !mine.some((x) => x.u === d.guess)) {
+          mine.push({ u: d.guess, ok: op.upz === d.guess });
+          changed = true;
+        }
+      } else if (d.again === true && finished(g.tries.get(pair.a)) && finished(g.tries.get(pair.b))) {
+        g.tries = new Map([[pair.a, []], [pair.b, []]]);
+        changed = true;
+      }
+    }
+    if (changed) pushGame(pair);
   });
 
   socket.on("typing", (on) => {

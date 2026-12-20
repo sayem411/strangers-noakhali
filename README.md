@@ -1,6 +1,6 @@
 # StrangersNoakhali
 
-Anonymous one-to-one chat for people from Noakhali. Random chat, gender match, open lobby, emoji bar, report button, and a practice bot.
+Anonymous one-to-one chat for people from Noakhali. Random chat, gender match, open lobby, emoji bar, report button, a practice bot, personal chat themes, and three mini games (Would You Rather, Two Truths and a Lie, Guess My Upazila).
 
 Node.js + Express + Socket.IO. No database. Everything lives in memory except reports.
 
@@ -31,6 +31,10 @@ Run the automatic checks with `npm test` (it starts its own server on port 4567)
 - **One server only.** Waiting users and chat pairs are held in memory, so run a single instance. To scale beyond one, add the Socket.IO Redis adapter and move matchmaking to Redis.
 - **"Noakhali only" is self-declared.** The site cannot check where a person really is.
 - **Moderation is manual.** Read `/admin` regularly. Consider adding a filter for bad words and a ban list before you share the link widely.
+
+## Mini games
+
+Games run only in random and gender chats. One person taps **Games** and picks a game, and the other person must accept. The server holds all game state and sends each player only what they may see, so the lie in Two Truths and a Lie is never sent before the guess. The statements are also saved in the chat log, so they appear in a report if someone reports the chat. In Guess My Upazila the app hides the partner's upazila label while the game runs (it is a fun game, not a security feature).
 
 ## Settings
 
