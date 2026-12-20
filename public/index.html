@@ -8,6 +8,12 @@
 <meta name="description" content="Anonymous one-to-one chat for people from Noakhali. Random chat, gender match and an open lobby.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 110 100'%3E%3Cpath d='M24 56 L16 78 L42 58 Z' fill='%233a3df0'/%3E%3Cpath d='M86 76 L98 96 L70 78 Z' fill='%23ffcf33'/%3E%3Crect x='10' y='14' width='62' height='46' rx='18' fill='%233a3df0'/%3E%3Crect x='38' y='34' width='62' height='46' rx='18' fill='%23ffcf33'/%3E%3C/svg%3E">
+<script>
+try{var _t=localStorage.getItem("sn_theme"),_w=localStorage.getItem("sn_wall");
+if(_t&&_t!=="auto"&&_t!=="indigo")document.documentElement.dataset.theme=_t;
+if(_t==="indigo")document.documentElement.dataset.theme="indigo";
+if(_w==="off")document.documentElement.dataset.wall="off"}catch(e){}
+</script>
 <style>
 :root{
   color-scheme:light;
@@ -109,6 +115,22 @@ form{display:flex;gap:8px;padding-bottom:env(safe-area-inset-bottom,0px)}
 #replybar>div{min-width:0;flex:1}
 #replybar b{display:block;font-size:.8rem}
 #replybar span{display:block;color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* themes and wallpaper */
+:root{--wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32'%3E%3Cpath d='M0 16 q8 -10 16 0 t16 0 t16 0 t16 0' fill='none' stroke='black' stroke-opacity='.09' stroke-width='2'/%3E%3C/svg%3E")}
+@media (prefers-color-scheme:dark){:root{--wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32'%3E%3Cpath d='M0 16 q8 -10 16 0 t16 0 t16 0 t16 0' fill='none' stroke='white' stroke-opacity='.09' stroke-width='2'/%3E%3C/svg%3E")}}
+html[data-theme=meghna]{color-scheme:light;--bg:#e6f4f6;--surface:#ffffff;--fg:#10343b;--muted:#4d6f76;--line:#c3dfe3;--accent:#1f7a8c;--on-accent:#ffffff;--pop:#ffcf33;--on-pop:#2a2200;--bad:#c62d4b;--shade:rgba(10,40,46,.55);--wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32'%3E%3Cpath d='M0 16 q8 -10 16 0 t16 0 t16 0 t16 0' fill='none' stroke='black' stroke-opacity='.09' stroke-width='2'/%3E%3C/svg%3E")}
+html[data-theme=dhan]{color-scheme:light;--bg:#eef4e4;--surface:#ffffff;--fg:#1d2e14;--muted:#5a6d4b;--line:#d3e0bf;--accent:#4f7a24;--on-accent:#ffffff;--pop:#ffcf33;--on-pop:#2a2200;--bad:#c62d4b;--shade:rgba(25,40,15,.55);--wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cpath d='M8 40 q0 -24 24 -28 q0 24 -24 28z' fill='black' fill-opacity='.07'/%3E%3Cpath d='M34 44 q0 -10 10 -12 q0 10 -10 12z' fill='black' fill-opacity='.07'/%3E%3C/svg%3E")}
+html[data-theme=shondhya]{color-scheme:light;--bg:#fdf0e8;--surface:#ffffff;--fg:#3a1d17;--muted:#86594d;--line:#f0d3c4;--accent:#c8452d;--on-accent:#ffffff;--pop:#ffcf33;--on-pop:#2a2200;--bad:#b3203d;--shade:rgba(50,20,12,.55);--wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Ccircle cx='10' cy='10' r='3' fill='black' fill-opacity='.09'/%3E%3Ccircle cx='30' cy='30' r='3' fill='black' fill-opacity='.09'/%3E%3C/svg%3E")}
+html[data-theme=raat]{color-scheme:dark;--bg:#0a0e1a;--surface:#131a2e;--fg:#e8ecf8;--muted:#93a0c4;--line:#243052;--accent:#6aa8ff;--on-accent:#08122b;--pop:#ffd24d;--on-pop:#2a2200;--bad:#ff7d96;--shade:rgba(0,0,0,.65);--wall:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cpath d='M12 8v8M8 12h8' stroke='white' stroke-opacity='.13' stroke-width='1.6' stroke-linecap='round'/%3E%3Ccircle cx='44' cy='40' r='1.7' fill='white' fill-opacity='.13'/%3E%3C/svg%3E")}
+#msgs{background-image:var(--wall);border-radius:12px}
+html[data-wall=off] #msgs{background-image:none}
+#thm{position:fixed;inset:0;background:var(--shade);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20}
+#thm .card{width:100%;max-width:380px;margin:0;max-height:100%;overflow-y:auto}
+.th{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--bg);color:var(--fg);border:1px solid var(--line)}
+.th[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.th .sw{width:26px;height:26px;border-radius:50%;flex:none;border:1px solid var(--line)}
+.hr{display:flex;align-items:center;gap:8px}
 </style>
 </head>
 <body>
@@ -127,7 +149,7 @@ form{display:flex;gap:8px;padding-bottom:env(safe-area-inset-bottom,0px)}
       <span class="word">Strangers<span class="hl">Noakhali</span></span>
       <img id="logoCustom" alt="StrangersNoakhali" hidden>
     </h1>
-    <div class="chip" id="online" hidden></div>
+    <div class="hr"><div class="chip" id="online" hidden></div><button class="ghost small" id="thmBtn" type="button" aria-label="Change chat theme">&#127912; Theme</button></div>
   </header>
   <main>
     <section class="card" id="home">
@@ -223,6 +245,21 @@ form{display:flex;gap:8px;padding-bottom:env(safe-area-inset-bottom,0px)}
   </div>
 </div>
 
+<div id="thm" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="thmT">
+    <h2 id="thmT">Chat theme</h2>
+    <div class="modes" style="grid-template-columns:1fr">
+      <button class="th" type="button" data-t="auto" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg,#ffffff 50%,#0f1226 50%)"></span>Auto (follows your phone)</button>
+      <button class="th" type="button" data-t="indigo" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg,#3a3df0 50%,#ffcf33 50%)"></span>Classic indigo</button>
+      <button class="th" type="button" data-t="meghna" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg,#1f7a8c 50%,#e6f4f6 50%)"></span>River</button>
+      <button class="th" type="button" data-t="dhan" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg,#4f7a24 50%,#eef4e4 50%)"></span>Paddy field</button>
+      <button class="th" type="button" data-t="shondhya" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg,#c8452d 50%,#fdf0e8 50%)"></span>Sunset</button>
+      <button class="th" type="button" data-t="raat" aria-pressed="false"><span class="sw" style="background:linear-gradient(135deg,#6aa8ff 50%,#0a0e1a 50%)"></span>Night</button>
+    </div>
+    <label class="opt"><input type="checkbox" id="wallOn" checked> Show chat wallpaper</label>
+    <button type="button" id="thmX">Done</button>
+  </div>
+</div>
 <script src="/socket.io/socket.io.js"></script>
 <script>
 const $=id=>document.getElementById(id);
@@ -515,6 +552,37 @@ $("repsend").onclick=()=>{
     r.readAsText(f);
   });
   logo.addEventListener("dblclick",reset);
+})();
+</script>
+<script>
+
+(function(){
+  var root=document.documentElement, box=document.getElementById("thm"), wall=document.getElementById("wallOn"),
+      btns=[].slice.call(document.querySelectorAll(".th"));
+  function cur(){try{return localStorage.getItem("sn_theme")||"auto"}catch(e){return "auto"}}
+  function mark(t){btns.forEach(function(b){b.setAttribute("aria-pressed",b.dataset.t===t?"true":"false")})}
+  function setTheme(t){
+    if(t==="auto")root.removeAttribute("data-theme");
+    else if(t==="indigo")root.setAttribute("data-theme","indigo");
+    else root.setAttribute("data-theme",t);
+    try{localStorage.setItem("sn_theme",t)}catch(e){}
+    mark(t);
+  }
+
+  var ind=document.createElement("style");
+  ind.textContent='html[data-theme=indigo]{color-scheme:light;--bg:#f1f3f9;--surface:#ffffff;--fg:#161b33;--muted:#5d647f;--line:#dde1ef;--accent:#3a3df0;--on-accent:#ffffff;--pop:#ffcf33;--on-pop:#2a2200;--bad:#c62d4b;--shade:rgba(15,18,38,.55)}';
+  document.head.appendChild(ind);
+  function open(){mark(cur());wall.checked=root.dataset.wall!=="off";box.hidden=false;var f=box.querySelector("button");if(f)f.focus()}
+  function close(){box.hidden=true;document.getElementById("thmBtn").focus()}
+  document.getElementById("thmBtn").addEventListener("click",open);
+  document.getElementById("thmX").addEventListener("click",close);
+  box.addEventListener("click",function(e){if(e.target===box)close()});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!box.hidden)close()});
+  btns.forEach(function(b){b.addEventListener("click",function(){setTheme(b.dataset.t)})});
+  wall.addEventListener("change",function(){
+    if(wall.checked)root.removeAttribute("data-wall");else root.setAttribute("data-wall","off");
+    try{localStorage.setItem("sn_wall",wall.checked?"on":"off")}catch(e){}
+  });
 })();
 </script>
 </body>
