@@ -54,6 +54,27 @@ function allowed(u) {
   return true;
 }
 
+// Reactions and reply quotes. The server builds quotes from its own log, so a client cannot fake what someone said.
+const REACTS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const quote = (m) => (m ? { id: m.id, n: m.n, t: m.t.slice(0, 80) } : null);
+function summarize(m, sid) {
+  const counts = {};
+  let mine = null;
+  for (const [s, e] of m.reactions) {
+    counts[e] = (counts[e] || 0) + 1;
+    if (s === sid) mine = e;
+  }
+  return { id: m.id, counts, mine };
+}
+// Reactions get their own limit: at most 10 in 4 seconds.
+function allowedReact(u) {
+  const now = Date.now();
+  u.rhits = (u.rhits || []).filter((t) => now - t < 4000);
+  if (u.rhits.length >= 10) return false;
+  u.rhits.push(now);
+  return true;
+}
+
 const compat = (a, b) =>
   (a.want === "any" || a.want === b.g) && (b.want === "any" || b.want === a.g);
 
@@ -84,7 +105,7 @@ function tryMatch() {
 function startPair(aId, bId) {
   const a = users.get(aId), b = users.get(bId);
   const pairId = aId + ":" + bId;
-  pairs.set(pairId, { a: aId, b: bId, log: [] });
+  pairs.set(pairId, { a: aId, b: bId, log: [], next: 0 });
   a.partner = bId; a.pairId = pairId; a.mode = a.mode;
   b.partner = aId; b.pairId = pairId;
   io.to(aId).emit("matched", { nick: b.nick, upz: b.upz });
@@ -136,7 +157,10 @@ io.on("connection", (socket) => {
     u.ts = Date.now();
     if (mode === "lobby") {
       socket.join("lobby");
-      socket.emit("lobby_history", lobbyLog.slice(-30).map((m) => ({ id: m.id, n: m.n, t: m.t, me: m.sid === socket.id })));
+      socket.emit("lobby_history", lobbyLog.slice(-30).map((m) => {
+        const s = summarize(m, socket.id);
+        return { id: m.id, n: m.n, t: m.t, me: m.sid === socket.id, reply: m.reply, counts: s.counts, mine: s.mine };
+      }));
     } else {
       waiting.push(socket.id);
       socket.emit("searching", { waiting: waiting.length - 1 });
@@ -159,21 +183,46 @@ io.on("connection", (socket) => {
     if (!t) return;
     if (!allowed(u)) return socket.emit("problem", "Slow down a little.");
     const at = Date.now();
+    const refId = d.replyTo == null ? null : Number(d.replyTo);
     if (u.mode === "lobby") {
-      const m = { id: ++lobbyId, sid: socket.id, n: u.nick, upz: u.upz, t, at };
+      const reply = quote(refId == null ? null : lobbyLog.find((x) => x.id === refId));
+      const m = { id: ++lobbyId, sid: socket.id, n: u.nick, upz: u.upz, t, at, reply, reactions: new Map() };
       lobbyLog.push(m);
       if (lobbyLog.length > 100) lobbyLog.shift();
       for (const s of io.sockets.adapter.rooms.get("lobby") || []) {
-        io.to(s).emit("lobby_msg", { id: m.id, n: m.n, t: m.t, me: s === socket.id });
+        io.to(s).emit("lobby_msg", { id: m.id, n: m.n, t: m.t, me: s === socket.id, reply });
       }
     } else if (u.partner && u.pairId) {
       const pair = pairs.get(u.pairId);
       if (!pair) return;
-      pair.log.push({ n: u.nick, t, at });
+      const reply = quote(refId == null ? null : pair.log.find((x) => x.id === refId));
+      const m = { id: ++pair.next, sid: socket.id, n: u.nick, t, at, reply, reactions: new Map() };
+      pair.log.push(m);
       if (pair.log.length > 40) pair.log.shift();
-      socket.emit("msg", { t, me: true });
-      io.to(u.partner).emit("msg", { t, me: false });
+      socket.emit("msg", { id: m.id, t, me: true, reply });
+      io.to(u.partner).emit("msg", { id: m.id, t, me: false, reply });
     }
+  });
+
+  // Tap the same emoji again to remove it. One reaction per person per message.
+  socket.on("react", (d) => {
+    const u = users.get(socket.id);
+    if (!u || !d || !REACTS.includes(d.emoji)) return;
+    if (!allowedReact(u)) return;
+    const id = Number(d.id);
+    let m, who;
+    if (u.mode === "lobby") {
+      m = lobbyLog.find((x) => x.id === id);
+      who = [...(io.sockets.adapter.rooms.get("lobby") || [])];
+    } else if (u.partner && u.pairId) {
+      const pair = pairs.get(u.pairId);
+      m = pair && pair.log.find((x) => x.id === id);
+      who = [socket.id, u.partner];
+    }
+    if (!m) return;
+    if (m.reactions.get(socket.id) === d.emoji) m.reactions.delete(socket.id);
+    else m.reactions.set(socket.id, d.emoji);
+    for (const sid of who) io.to(sid).emit("reaction", summarize(m, sid));
   });
 
   socket.on("typing", (on) => {
@@ -213,7 +262,7 @@ io.on("connection", (socket) => {
     } else if (u.partner && u.pairId) {
       const p = users.get(u.partner), pair = pairs.get(u.pairId);
       reported = { nick: p ? p.nick : "", upz: p ? p.upz : "", message: null };
-      last = pair ? pair.log.slice(-10) : [];
+      last = pair ? pair.log.slice(-10).map((x) => ({ n: x.n, t: x.t, at: x.at })) : [];
     } else if (u.last && d.afterChat) {
       return reply({ ok: false, error: "The chat has already ended." });
     } else {

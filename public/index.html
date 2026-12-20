@@ -80,6 +80,28 @@ form{display:flex;gap:8px;padding-bottom:env(safe-area-inset-bottom,0px)}
 .opt{display:flex;gap:8px;align-items:center;font-weight:500;font-size:.95rem}
 .credit{text-align:center;color:var(--muted);font-size:.85rem}
 .credit b{color:var(--fg);font-family:var(--font-display)}
+/* reply and react */
+#msgs{overflow-x:hidden}
+.m{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.m.sw::before{content:"\21A9";position:absolute;left:-46px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:var(--pop);color:var(--on-pop);display:flex;align-items:center;justify-content:center;font-weight:800}
+.m:not(.sw)::before{content:"\21A9";position:absolute;left:-46px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;background:var(--line);color:var(--muted);display:flex;align-items:center;justify-content:center;opacity:0}
+.m[style*="translateX"]:not(.sw)::before{opacity:.8}
+.m.flash{animation:fl 1.2s ease}
+@keyframes fl{0%,60%{box-shadow:0 0 0 4px var(--pop)}100%{box-shadow:0 0 0 0 transparent}}
+.q{display:block;margin-bottom:6px;padding:6px 10px;border-left:4px solid var(--pop);border-radius:8px;background:rgba(127,127,127,.18);cursor:pointer;white-space:normal}
+.q b{display:block;font-size:.78rem}
+.q span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.85rem;opacity:.85}
+.rx{display:flex;gap:4px;flex-wrap:wrap;margin-top:6px}
+.rx button{padding:1px 8px;font-size:.8rem;border-radius:99px;background:var(--bg);color:var(--fg);border:1px solid var(--line);font-weight:700}
+.rx button.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+#menu{position:fixed;z-index:30;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:0 10px 34px rgba(0,0,0,.28);display:flex;flex-direction:column;gap:6px}
+#menu .erow{display:flex;gap:2px}
+#menu .erow button{font-size:1.55rem;padding:4px 8px;background:transparent;border-radius:12px;line-height:1.2}
+#menu .erow button.on{background:var(--bg);box-shadow:inset 0 0 0 2px var(--accent)}
+#replybar{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:6px 8px 6px 12px}
+#replybar>div{min-width:0;flex:1}
+#replybar b{display:block;font-size:.8rem}
+#replybar span{display:block;color:var(--muted);font-size:.85rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -159,6 +181,10 @@ form{display:flex;gap:8px;padding-bottom:env(safe-area-inset-bottom,0px)}
       <div id="msgs" aria-live="polite"></div>
       <div class="strip" id="chips"></div>
       <div class="strip emo" id="emo" aria-label="Emoji"></div>
+      <div id="replybar" hidden>
+        <div><b id="rbn"></b><span id="rbt"></span></div>
+        <button class="ghost small" id="rbx" type="button" aria-label="Cancel reply">✕</button>
+      </div>
       <form id="form" autocomplete="off">
         <input type="text" id="txt" maxlength="500" placeholder="Type a message..." aria-label="Message">
         <button type="submit" id="send">Send</button>
@@ -200,12 +226,58 @@ for(const c of CATS){const l=document.createElement("label");l.className="opt";l
 function show(w){["home","search","chat"].forEach(k=>$(k).hidden=(k!==w))}
 function scrollDown(){const m=$("msgs");m.scrollTop=m.scrollHeight}
 function sys(t){const d=document.createElement("div");d.className="sys";d.textContent=t;$("msgs").appendChild(d);scrollDown()}
-function bubble(t,mine,who,lobbyId){
-  const d=document.createElement("div");d.className="m "+(mine?"me":"them");
-  if(mode==="lobby"){const s=document.createElement("span");s.className="who";s.textContent=who||"Someone";d.appendChild(s)}
-  d.appendChild(document.createTextNode(t));
-  if(mode==="lobby"&&!mine&&lobbyId){const f=document.createElement("button");f.type="button";f.className="flag";f.textContent="Report this message";f.onclick=()=>openReport(lobbyId,who);d.appendChild(f)}
-  $("msgs").appendChild(d);scrollDown();
+const RX=["👍","❤️","😂","😮","😢","🙏"];
+const TIP="Tip: hold a message to react or reply. Swipe it to the right to reply.";
+const msgEls=new Map();
+let replyTo=null,botN=0,noClickUntil=0;
+function clearMsgs(){$("msgs").textContent="";msgEls.clear();clearReply()}
+function clearReply(){replyTo=null;$("replybar").hidden=true}
+function setReply(el){
+  if(el._id==null)return;
+  replyTo={id:el._id,n:el._mine?"You":el._who,t:el._t.slice(0,80)};
+  $("rbn").textContent="Replying to "+replyTo.n;$("rbt").textContent=replyTo.t;
+  $("replybar").hidden=false;$("txt").focus();
+}
+function jumpTo(id){
+  const el=msgEls.get(String(id));if(!el)return;
+  el.scrollIntoView({block:"center",behavior:"smooth"});
+  el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),1200);
+}
+function renderRx(el,counts,my){
+  el._my=my||null;
+  const rx=el.querySelector(".rx");rx.textContent="";
+  const list=Object.entries(counts||{});
+  rx.hidden=!list.length;
+  for(const [e,n] of list){
+    const b=document.createElement("button");b.type="button";b.textContent=e+" "+n;
+    if(e===el._my)b.className="on";
+    b.onclick=()=>react(el,e);
+    rx.appendChild(b);
+  }
+}
+function react(el,emoji){
+  if(mode==="bot"){const on=el._my!==emoji;renderRx(el,on?{[emoji]:1}:{},on?emoji:null);return}
+  if(!inChat||el._id==null)return;
+  socket.emit("react",{id:el._id,emoji:emoji});
+}
+// o: { t, mine, who, id, reply:{id,n,t}, counts, my }
+function bubble(o){
+  const d=document.createElement("div");d.className="m "+(o.mine?"me":"them");
+  d._id=o.id;d._who=o.who||"Someone";d._t=o.t;d._mine=!!o.mine;d._my=null;
+  if(o.reply){
+    const q=document.createElement("div");q.className="q";
+    const qn=document.createElement("b");qn.textContent=(o.reply.n===nick||o.reply.n==="You")?"You":(o.reply.n||"Someone");
+    const qt=document.createElement("span");qt.textContent=o.reply.t;
+    q.append(qn,qt);q.onclick=()=>{if(Date.now()<noClickUntil)return;jumpTo(o.reply.id)};d.appendChild(q);
+  }
+  if(mode==="lobby"){const s=document.createElement("span");s.className="who";s.textContent=o.who||"Someone";d.appendChild(s)}
+  const tx=document.createElement("span");tx.textContent=o.t;d.appendChild(tx);
+  if(mode==="lobby"&&!o.mine&&o.id){const f=document.createElement("button");f.type="button";f.className="flag";f.textContent="Report this message";f.onclick=()=>openReport(o.id,o.who);d.appendChild(f)}
+  const rx=document.createElement("div");rx.className="rx";rx.hidden=true;d.appendChild(rx);
+  if(o.id!=null)msgEls.set(String(o.id),d);
+  $("msgs").appendChild(d);
+  if(o.counts)renderRx(d,o.counts,o.my);
+  scrollDown();
 }
 function setSend(){$("send").disabled=!(mode==="bot"||(inChat&&socket.connected))}
 
@@ -225,13 +297,13 @@ function begin(m){
   mode=m;upz=$("upz").value;gender=$("gender").value;
   want=m==="gender"?$("want").value:"any";
   nick=($("nick").value.trim()||pick(NAMES)).slice(0,24);
-  $("msgs").textContent="";
+  clearMsgs();
   socket.emit("join",{mode:m,nick:nick,upz:upz,g:gender,want:want});
   if(m==="lobby"){
     inChat=true;st="chat";
     $("pname").textContent="Open lobby";$("ptype").textContent="Everyone can read your messages.";
     $("report").hidden=true;$("skip").textContent="Leave";
-    show("chat");setSend();sys("You joined the open lobby. Be kind.");
+    show("chat");setSend();sys("You joined the open lobby. Be kind.");sys(TIP);
   }else{searchUI()}
 }
 function searchUI(){
@@ -247,16 +319,17 @@ socket.on("online",d=>{$("online").hidden=false;$("online").textContent=d.online
 socket.on("problem",t=>{if(st==="home")warn(t);else sys(t)});
 socket.on("searching",d=>{ if(st==="search")$("searchmsg").textContent=d.waiting>0?d.waiting+" other "+(d.waiting===1?"person is":"people are")+" waiting. Matching you now.":"Nobody else is waiting right now. Stay here or try the bot."});
 socket.on("matched",p=>{
-  inChat=true;st="chat";$("msgs").textContent="";
+  inChat=true;st="chat";clearMsgs();
   $("pname").textContent=p.nick||"Stranger";$("ptype").textContent=(p.upz||"Noakhali")+" · live";
   $("report").hidden=false;$("skip").textContent="Next person →";
-  show("chat");setSend();sys("You are connected. Who says hello first?");
+  show("chat");setSend();sys("You are connected. Who says hello first?");sys(TIP);
 });
 socket.on("partner_left",()=>{inChat=false;setSend();sys("Your stranger has left. Press Next person to find someone new.");$("ptype").textContent="Offline"});
-socket.on("msg",d=>bubble(d.t,d.me,d.me?nick:$("pname").textContent));
+socket.on("msg",d=>bubble({t:d.t,mine:d.me,who:d.me?nick:$("pname").textContent,id:d.id,reply:d.reply}));
+socket.on("reaction",d=>{const el=msgEls.get(String(d.id));if(el)renderRx(el,d.counts,d.mine)});
 socket.on("typing",on=>{if(inChat&&mode!=="lobby")$("ptype").textContent=on?"typing...":"live"});
-socket.on("lobby_history",list=>{list.forEach(m=>bubble(m.t,m.me,m.n,m.id))});
-socket.on("lobby_msg",m=>bubble(m.t,m.me,m.n,m.id));
+socket.on("lobby_history",list=>{list.forEach(m=>bubble({t:m.t,mine:m.me,who:m.n,id:m.id,reply:m.reply,counts:m.counts,my:m.mine}))});
+socket.on("lobby_msg",m=>bubble({t:m.t,mine:m.me,who:m.n,id:m.id,reply:m.reply}));
 socket.on("disconnect",()=>{setSend();if(mode!=="bot"&&st!=="home"){sys("Connection lost. Reconnecting...")}});
 socket.on("connect",()=>{
   if(connectedOnce&&mode!=="bot"&&st!=="home"){clearTimeout(botTimer);inChat=false;st="home";show("home");warn("You were disconnected. Start again when you are ready.")}
@@ -267,27 +340,100 @@ socket.on("connect",()=>{
 $("skip").onclick=()=>{
   if(mode==="bot"){clearTimeout(botTimer);mode="random";st="home";show("home");return}
   if(mode==="lobby"){socket.emit("leave");inChat=false;st="home";show("home");return}
-  $("msgs").textContent="";inChat=false;setSend();searchUI();socket.emit("next");
+  clearMsgs();inChat=false;setSend();searchUI();socket.emit("next");
 };
 $("cancel").onclick=()=>{socket.emit("leave");st="home";inChat=false;show("home")};
 $("again").onclick=()=>socket.emit("again");
 $("botbtn").onclick=()=>{
   socket.emit("leave");
-  mode="bot";st="chat";inChat=false;$("msgs").textContent="";
+  mode="bot";st="chat";inChat=false;clearMsgs();
   $("pname").textContent="Bot Babu";$("ptype").textContent="Practice bot, not a real person";
   $("report").hidden=true;$("skip").textContent="Leave";
-  show("chat");setSend();sys("This is a bot. Come back and search again when real people are online.");
-  botTimer=setTimeout(()=>bubble("Hello! I am Bot Babu. What is your name?",false,"Bot Babu"),700);
+  show("chat");setSend();sys("This is a bot. Come back and search again when real people are online.");sys(TIP);
+  botTimer=setTimeout(()=>bubble({t:"Hello! I am Bot Babu. What is your name?",mine:false,who:"Bot Babu",id:"b"+(++botN)}),700);
 };
+
+// ----- hold for menu, swipe right to reply -----
+const msgsEl=$("msgs");
+let g=null,menuEl=null;
+function closeMenu(){if(menuEl){menuEl.remove();menuEl=null}}
+function openMenu(el){
+  if(menuEl&&menuEl._for===el)return;
+  closeMenu();
+  noClickUntil=Date.now()+700;
+  const m=document.createElement("div");m.id="menu";m._for=el;
+  const row=document.createElement("div");row.className="erow";
+  for(const e of RX){
+    const b=document.createElement("button");b.type="button";b.textContent=e;b.setAttribute("aria-label","React "+e);
+    if(el._my===e)b.className="on";
+    b.onclick=()=>{react(el,e);closeMenu()};
+    row.appendChild(b);
+  }
+  const rb=document.createElement("button");rb.type="button";rb.className="ghost small";rb.textContent="↩ Reply";
+  rb.onclick=()=>{setReply(el);closeMenu()};
+  m.append(row,rb);document.body.appendChild(m);menuEl=m;
+  const r=el.getBoundingClientRect(),mw=m.offsetWidth,mh=m.offsetHeight;
+  let top=r.top-mh-8;if(top<8)top=Math.min(r.bottom+8,innerHeight-mh-8);
+  let left=el._mine?r.right-mw:r.left;left=Math.max(8,Math.min(left,innerWidth-mw-8));
+  m.style.top=top+"px";m.style.left=left+"px";
+}
+function endGesture(commit){
+  if(!g)return;
+  clearTimeout(g.timer);
+  const el=g.el;
+  if(g.drag){
+    noClickUntil=Date.now()+400;
+    el.style.transition="transform .18s ease";el.style.transform="";el.classList.remove("sw");
+    if(commit&&g.dx>=60)setReply(el);
+    setTimeout(()=>{el.style.transition=""},220);
+  }
+  g=null;
+}
+msgsEl.addEventListener("pointerdown",e=>{
+  const el=e.target.closest(".m");
+  if(!el)return;
+  if(e.pointerType==="mouse"&&e.button!==0)return;
+  g={el:el,x:e.clientX,y:e.clientY,dx:0,drag:false,id:e.pointerId};
+  // Holding a button (a reaction chip or Report) should not open the menu, but swiping from one still replies.
+  if(!e.target.closest("button")){
+    g.timer=setTimeout(()=>{
+      if(g&&!g.drag){openMenu(el);g.menuShown=true;if(navigator.vibrate){try{navigator.vibrate(15)}catch(_){}}}
+    },450);
+  }
+});
+msgsEl.addEventListener("pointermove",e=>{
+  if(!g||e.pointerId!==g.id)return;
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;
+  if(!g.drag){
+    if(g.menuShown)return;
+    if(Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)){endGesture(false);return}
+    if(dx>12&&dx>Math.abs(dy)*1.3){g.drag=true;clearTimeout(g.timer);g.el.style.transition="none";try{g.el.setPointerCapture(g.id)}catch(_){}}
+    else{if(Math.abs(dx)>12||Math.abs(dy)>12)clearTimeout(g.timer);return}
+  }
+  g.dx=Math.max(0,Math.min(dx,90));
+  g.el.style.transform="translateX("+Math.min(g.dx,72)+"px)";
+  g.el.classList.toggle("sw",g.dx>=60);
+});
+msgsEl.addEventListener("pointerup",e=>{if(g&&e.pointerId===g.id)endGesture(true)});
+msgsEl.addEventListener("pointercancel",e=>{if(g&&e.pointerId===g.id)endGesture(false)});
+msgsEl.addEventListener("contextmenu",e=>{const el=e.target.closest(".m");if(el){e.preventDefault();openMenu(el)}});
+msgsEl.addEventListener("scroll",closeMenu);
+document.addEventListener("pointerdown",e=>{if(menuEl&&!e.target.closest("#menu"))closeMenu()},true);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMenu()});
+$("rbx").onclick=clearReply;
 
 // ----- sending -----
 $("form").onsubmit=e=>{
   e.preventDefault();
   const t=$("txt").value.trim().slice(0,500);if(!t)return;
   $("txt").value="";
-  if(mode==="bot"){bubble(t,true,nick);clearTimeout(botTimer);botTimer=setTimeout(()=>bubble(pick(BOT),false,"Bot Babu"),600+Math.random()*900);return}
+  if(mode==="bot"){
+    const rq=replyTo?{id:replyTo.id,n:replyTo.n,t:replyTo.t}:null;clearReply();
+    bubble({t:t,mine:true,who:nick,id:"b"+(++botN),reply:rq});
+    clearTimeout(botTimer);
+    botTimer=setTimeout(()=>bubble({t:pick(BOT),mine:false,who:"Bot Babu",id:"b"+(++botN)}),600+Math.random()*900);return}
   if(!inChat)return;
-  socket.emit("msg",{t:t});socket.emit("typing",false);
+  socket.emit("msg",{t:t,replyTo:replyTo?replyTo.id:null});clearReply();socket.emit("typing",false);
 };
 let typT=null;
 $("txt").addEventListener("input",()=>{
@@ -312,7 +458,7 @@ $("repsend").onclick=()=>{
   socket.emit("report",{category:c.value,note:$("repnote").value,lobbyId:repLobbyId},res=>{
     if(res&&res.ok){
       $("rep").hidden=true;sys("Report sent. Thank you for keeping this place safe.");
-      if(mode==="random"||mode==="gender"){$("msgs").textContent="";inChat=false;setSend();searchUI();socket.emit("next")}
+      if(mode==="random"||mode==="gender"){clearMsgs();inChat=false;setSend();searchUI();socket.emit("next")}
     }else{$("repsend").disabled=false;$("reperr").hidden=false;$("reperr").textContent=(res&&res.error)||"Could not send the report. Try again."}
   });
 };
